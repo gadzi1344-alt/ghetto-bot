@@ -1,0 +1,30 @@
+# -*- coding: utf-8 -*-
+from sqlalchemy import event
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+from bot.config import DB_PATH
+from bot.database.models import Base
+
+engine = create_async_engine(
+    f"sqlite+aiosqlite:///{DB_PATH}",
+    connect_args={"timeout": 30},
+)
+
+
+@event.listens_for(engine.sync_engine, "connect")
+def _sqlite_pragmas(dbapi_conn, _record):
+    """WAL + ожидание блокировки — чтобы бот и планировщик не мешали друг другу."""
+    cur = dbapi_conn.cursor()
+    cur.execute("PRAGMA journal_mode=WAL")
+    cur.execute("PRAGMA synchronous=NORMAL")
+    cur.execute("PRAGMA busy_timeout=30000")
+    cur.close()
+
+
+SessionLocal = async_sessionmaker(engine, expire_on_commit=False)
+
+
+async def init_db() -> None:
+    """Создаём таблицы, если их ещё нет."""
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)

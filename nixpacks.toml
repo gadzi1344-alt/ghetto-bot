@@ -1,0 +1,10 @@
+# Сборка на Railway (Nixpacks)
+[variables]
+NIXPACKS_PYTHON_VERSION = "3.11"
+
+[phases.setup]
+# Библиотеки для Pillow (картинки)
+aptPkgs = ["libjpeg-dev", "zlib1g-dev"]
+
+[start]
+cmd = "python -m bot.main"
