@@ -3,9 +3,11 @@
 import logging
 
 from aiogram.exceptions import TelegramBadRequest
-from aiogram.types import BufferedInputFile, CallbackQuery, InlineKeyboardMarkup, Message
+from aiogram.types import BufferedInputFile, CallbackQuery, InlineKeyboardMarkup, InputMediaPhoto, Message
 
 log = logging.getLogger(__name__)
+
+CAPTION_LIMIT = 1024
 
 
 async def show(
@@ -29,6 +31,17 @@ async def show(
                 return
             log.warning("edit_text не удался: %s", e)
 
+    # Картинка → картинка: подменяем фото в том же сообщении (плавная навигация)
+    if is_cb and isinstance(msg, Message) and photo is not None and msg.photo and len(text) <= CAPTION_LIMIT:
+        try:
+            media = InputMediaPhoto(media=BufferedInputFile(photo, filename="card.jpg"), caption=text)
+            await msg.edit_media(media, reply_markup=kb)
+            return
+        except TelegramBadRequest as e:
+            if "not modified" in str(e):
+                return
+            log.warning("edit_media не удался: %s", e)
+
     # Иначе удаляем старое сообщение и шлём новое
     if is_cb and isinstance(msg, Message):
         try:
@@ -36,7 +49,11 @@ async def show(
         except Exception:
             pass
 
-    if photo is not None:
+    if photo is not None and len(text) > CAPTION_LIMIT:
+        # Подпись к фото ограничена 1024 символами — длинный текст шлём отдельным сообщением
+        await bot.send_photo(chat_id, BufferedInputFile(photo, filename="card.jpg"))
+        await bot.send_message(chat_id, text, reply_markup=kb)
+    elif photo is not None:
         await bot.send_photo(chat_id, BufferedInputFile(photo, filename="card.jpg"), caption=text, reply_markup=kb)
     else:
         await bot.send_message(chat_id, text, reply_markup=kb)

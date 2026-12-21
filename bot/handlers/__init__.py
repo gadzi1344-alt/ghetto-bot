@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 from aiogram import Router
 
-from bot.handlers import admin, business, city, crime, hospital, profile, start, top
+from bot.handlers import admin, business, casino, city, crime, hospital, jobs, profile, salon, start, top
 
 
 def get_routers() -> list[Router]:
@@ -13,6 +13,9 @@ def get_routers() -> list[Router]:
         business.router,
         crime.router,
         city.router,
+        jobs.router,
+        salon.router,
+        casino.router,
         hospital.router,
         top.router,
         start.fallback_router,

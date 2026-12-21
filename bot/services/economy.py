@@ -7,7 +7,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.database.models import AdminLog, Business, Setting, Transaction, User
+import random
+
 from bot.utils.game_data import (
+    CAR_RESALE, CARS, JOBS,
     BONUS_BASE, BONUS_COOLDOWN, BONUS_MAX_STREAK, BONUS_STEP, BONUS_STREAK_WINDOW,
     BUSINESSES, HEAL_COST, HOSPITAL_FEE_PCT, HOSPITAL_HP, LEVEL_INCOME, MAX_ACCUM_HOURS,
     MAX_HP, REGEN_SECONDS, START_MONEY, UPGRADE_PRICE_K,
@@ -259,3 +262,87 @@ async def set_income_mult(session: AsyncSession, btype: str, value: float) -> No
     else:
         session.add(Setting(key=key, value=str(value)))
     GLOBAL_MULT[btype] = value
+
+
+def travel_fare(user: User, key: str) -> int:
+    """Стоимость проезда в район: на своей машине — бесплатно."""
+    from bot.utils.game_data import LOCATIONS
+    return 0 if user.car in CARS else LOCATIONS[key]["cost"]
+
+
+# ───────────────────────── Работа ─────────────────────────
+def job_status(user: User) -> tuple[str, int]:
+    """('none'|'working'|'done', секунд до конца смены)."""
+    if not user.job_type or not user.job_until:
+        return "none", 0
+    left = int((user.job_until - now()).total_seconds())
+    if left > 0:
+        return "working", left + 1
+    return "done", 0
+
+
+async def start_job(session: AsyncSession, user: User, key: str) -> tuple[bool, str]:
+    job = JOBS.get(key)
+    if not job:
+        return False, "Такой работы нет"
+    state, _ = job_status(user)
+    if state != "none":
+        return False, "Сначала закончи текущую смену"
+    if user.location != job["location"]:
+        return False, "Эта работа в другом районе"
+    if user.level < job["min_level"]:
+        return False, f"Нужен {job['min_level']} уровень"
+    if jail_left(user):
+        return False, "Из тюрьмы на работу не ходят"
+    user.job_type = key
+    user.job_until = now() + timedelta(minutes=job["minutes"])
+    return True, f"{job['emoji']} Смена началась! Вернись через {job['minutes']} мин."
+
+
+async def finish_job(session: AsyncSession, user: User) -> tuple[bool, str, int]:
+    state, left = job_status(user)
+    if state == "none":
+        return False, "Ты сейчас не работаешь", 0
+    if state == "working":
+        return False, f"Смена ещё идёт — осталось {left // 60} мин {left % 60} с", 0
+    job = JOBS[user.job_type]
+    pay = random.randint(*job["pay"])
+    await change_money(session, user, pay, "job", job["name"])
+    levelup = add_xp(user, job["xp"])
+    user.job_type = None
+    user.job_until = None
+    return True, "levelup" if levelup else "ok", pay
+
+
+# ───────────────────────── Автосалон ─────────────────────────
+def car_bonus(user: User) -> float:
+    return CARS[user.car]["bonus"] if user.car in CARS else 0.0
+
+
+async def buy_car(session: AsyncSession, user: User, key: str) -> tuple[bool, str]:
+    car = CARS.get(key)
+    if not car:
+        return False, "Такой машины нет"
+    if user.car == key:
+        return False, "Эта машина у тебя уже есть"
+    if car["elite_only"] and user.location != "elite":
+        return False, "Эту машину продают только в Элитном районе"
+    trade_in = int(CARS[user.car]["price"] * CAR_RESALE) if user.car in CARS else 0
+    cost = car["price"] - trade_in
+    if user.money < cost:
+        return False, f"Не хватает {fmt(cost - user.money)}$"
+    await change_money(session, user, -cost, "car_buy", key)
+    user.car = key
+    add_xp(user, 30)
+    extra = f" (старую сдал в трейд-ин за {fmt(trade_in)}$)" if trade_in else ""
+    return True, f"🚗 {car['name']} твоя!{extra}"
+
+
+async def sell_car(session: AsyncSession, user: User) -> tuple[bool, str]:
+    if user.car not in CARS:
+        return False, "У тебя нет машины"
+    price = int(CARS[user.car]["price"] * CAR_RESALE)
+    name = CARS[user.car]["name"]
+    await change_money(session, user, price, "car_sell", user.car)
+    user.car = None
+    return True, f"Продал {name} за {fmt(price)}$"

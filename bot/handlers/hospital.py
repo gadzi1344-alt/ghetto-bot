@@ -6,6 +6,7 @@ from aiogram.types import CallbackQuery, Message
 from bot.handlers.start import need_start
 from bot.keyboards.menus import kb
 from bot.services import economy
+from bot.services.scenes import render_scene
 from bot.utils.game_data import HEAL_COST, MAX_HP, REGEN_SECONDS
 from bot.utils.helpers import SEP, fmt, fmt_secs, hp_line
 from bot.utils.ui import ack, show
@@ -34,7 +35,8 @@ async def hospital(event: Message | CallbackQuery, user):
         text += "\n\n✅ Ты здоров как бык."
     text += f"\n\n💵 Баланс: {fmt(user.money)}$"
     rows.append([("🏠 Меню", "menu")])
-    await show(event, text, kb(*rows))
+    img = await render_scene("hospital", "БОЛЬНИЦА", "Подлатаем — недорого")
+    await show(event, text, kb(*rows), photo=img)
 
 
 @router.callback_query(F.data == "hosp:heal")

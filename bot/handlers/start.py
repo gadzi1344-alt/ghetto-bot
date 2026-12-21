@@ -10,8 +10,9 @@ from aiogram.types import CallbackQuery, Message
 from bot.config import ADMIN_IDS
 from bot.keyboards.menus import main_menu
 from bot.services import economy
-from bot.utils.game_data import LOCATIONS, MAX_HP, START_MONEY
-from bot.utils.helpers import SEP, fmt, hp_line
+from bot.services.scenes import render_scene
+from bot.utils.game_data import CARS, LOCATIONS, MAX_HP, START_MONEY
+from bot.utils.helpers import SEP, fmt, fmt_secs, hp_line
 from bot.utils.ui import ack, show
 
 router = Router()
@@ -28,6 +29,13 @@ def menu_text(user) -> str:
     loc = LOCATIONS[user.location]
     jail = economy.jail_left(user)
     status = "\n🔒 <b>Ты в тюрьме!</b> Загляни в «Криминал»." if jail else ""
+    if user.car in CARS:
+        status += f"\n🚗 Машина: {CARS[user.car]['name']}"
+    job_state, job_left = economy.job_status(user)
+    if job_state == "working":
+        status += f"\n💼 На смене ещё {fmt_secs(job_left)}"
+    elif job_state == "done":
+        status += "\n💼 <b>Смена закончена — забери зарплату!</b> (Город → Работа)"
     return (
         f"🏠 <b>Главное меню</b>\n{SEP}\n"
         f"👤 <b>{user.nickname}</b> · ур. {user.level}\n"
@@ -39,7 +47,8 @@ def menu_text(user) -> str:
 
 
 async def send_menu(target, user) -> None:
-    await show(target, menu_text(user), main_menu(user.tg_id in ADMIN_IDS))
+    img = await render_scene("main", "ГЛАВНОЕ МЕНЮ", "Выбери, чем займёшься")
+    await show(target, menu_text(user), main_menu(user.tg_id in ADMIN_IDS), photo=img)
 
 
 async def need_start(target) -> None:
@@ -55,14 +64,17 @@ async def cmd_start(message: Message, state: FSMContext, user):
         await send_menu(message, user)
         return
     await state.set_state(Reg.nickname)
-    await message.answer(
+    img = await render_scene("welcome", "ДОБРО ПОЖАЛОВАТЬ", "Гетто ждёт тебя")
+    await show(
+        message,
         f"🔥 <b>ДОБРО ПОЖАЛОВАТЬ В ГЕТТО</b> 🔥\n{SEP}\n"
         f"Ты — никто с пустыми карманами: <b>{START_MONEY}$</b> и <b>{MAX_HP} HP</b>.\n\n"
         f"🔫 Грабь, угоняй и выбивай долги\n"
         f"🏢 Покупай бизнесы — они платят каждый час\n"
         f"🏥 Следи за здоровьем и не попадайся копам\n"
         f"🏆 Стань королём района\n{SEP}\n"
-        f"Придумай себе <b>ник</b> (3–16 символов: буквы, цифры, _ и -):"
+        f"Придумай себе <b>ник</b> (3–16 символов: буквы, цифры, _ и -):",
+        photo=img,
     )
 
 

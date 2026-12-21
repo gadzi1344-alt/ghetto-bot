@@ -24,7 +24,7 @@ class CrimeResult:
 
 def solo_chance(user: User, kind: str) -> float:
     cfg, loc = CRIMES[kind], LOCATIONS[user.location]
-    p = cfg["chance"] + loc["success"] + min(user.level - 1, 10) * 0.01
+    p = cfg["chance"] + loc["success"] + min(user.level - 1, 10) * 0.01 + economy.car_bonus(user)
     return max(0.10, min(0.90, p))
 
 

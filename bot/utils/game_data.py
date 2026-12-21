@@ -52,3 +52,54 @@ BONUS_STEP = 150
 BONUS_MAX_STREAK = 10
 BONUS_COOLDOWN = 24 * 3600
 BONUS_STREAK_WINDOW = 48 * 3600
+
+
+# ───────────────────────── Работы ─────────────────────────
+# location — где находится работа; minutes — длительность смены; pay — зарплата за смену
+JOBS = {
+    "loader":  {"name": "Грузчик",             "emoji": "📦", "location": "ghetto",     "min_level": 1, "minutes": 3,  "pay": (250, 400),   "xp": 8,  "accent": (255, 170, 50)},
+    "taxi":    {"name": "Таксист",             "emoji": "🚕", "location": "center",     "min_level": 2, "minutes": 6,  "pay": (700, 1000),  "xp": 18, "accent": (255, 220, 60)},
+    "welder":  {"name": "Сварщик на заводе",   "emoji": "🏭", "location": "industrial", "min_level": 3, "minutes": 10, "pay": (1600, 2300), "xp": 35, "accent": (110, 255, 90)},
+}
+
+# ───────────────────────── Автосалон ─────────────────────────
+# bonus — прибавка к шансу успеха любого дела; машина также делает проезд между районами бесплатным
+CARS = {
+    "zhiguli": {"name": "Жигули 2107",       "price": 4_000,   "bonus": 0.02, "accent": (255, 170, 50),  "elite_only": False},
+    "granta":  {"name": "Лада Гранта",       "price": 9_000,   "bonus": 0.03, "accent": (0, 225, 255),   "elite_only": False},
+    "bmw":     {"name": "BMW M5",            "price": 40_000,  "bonus": 0.05, "accent": (80, 140, 255),  "elite_only": False},
+    "gelik":   {"name": "Mercedes G-Class",  "price": 150_000, "bonus": 0.08, "accent": (255, 60, 210),  "elite_only": True},
+    "lambo":   {"name": "Lamborghini",       "price": 600_000, "bonus": 0.12, "accent": (110, 255, 90),  "elite_only": True},
+}
+CAR_RESALE = 0.6   # при продаже / trade-in возвращается 60% цены
+
+# ───────────────────────── Казино ─────────────────────────
+CASINO_LOCATIONS = {"center": 20_000, "elite": 250_000}   # район -> максимальная ставка
+CASINO_MIN_BET = 50
+CASINO_BETS = [100, 500, 1_000, 5_000, 25_000]
+CASINO_DEFAULT_BET = 500
+
+SLOT_WEIGHTS = {"cherry": 8, "lemon": 7, "bell": 5, "star": 3, "diamond": 2, "seven": 1}
+SLOT_THREE = {"cherry": 5, "lemon": 9, "bell": 18, "star": 36, "diamond": 72, "seven": 180}
+SLOT_PAIR_CHERRY = 2   # две вишни (без тройки)
+SLOT_NAMES = {"cherry": "Вишни", "lemon": "Лимоны", "bell": "Колокольчики", "star": "Звёзды", "diamond": "Бриллианты", "seven": "СЕМЁРКИ"}
+
+ROULETTE_RED = {1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36}
+ROULETTE_ORDER = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26]
+# тип ставки -> (название, множитель выплаты)
+ROULETTE_BETS = {
+    "red": ("🔴 Красное", 2), "black": ("⚫ Чёрное", 2), "zero": ("🟢 Зеро", 36),
+    "even": ("Чётное", 2), "odd": ("Нечётное", 2), "low": ("1–18", 2), "high": ("19–36", 2),
+    "d1": ("1–12", 3), "d2": ("13–24", 3), "d3": ("25–36", 3),
+}
+
+HL_RTP = 0.95   # «Больше или меньше»: множитель = 0.95 / вероятность
+CARD_NAMES = {1: "A", 11: "J", 12: "Q", 13: "K"}
+
+# Какие места доступны в каком районе
+PLACES = {
+    "ghetto":     ["jobs"],
+    "center":     ["jobs", "casino", "salon"],
+    "industrial": ["jobs"],
+    "elite":      ["casino", "salon"],
+}

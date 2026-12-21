@@ -6,7 +6,8 @@ from aiogram.types import CallbackQuery, Message
 from bot.handlers.start import need_start
 from bot.keyboards.menus import kb
 from bot.services import economy, image_gen
-from bot.utils.game_data import BUSINESSES, LOCATIONS, MAX_HP
+from bot.services.scenes import render_scene
+from bot.utils.game_data import BUSINESSES, CARS, LOCATIONS, MAX_HP
 from bot.utils.helpers import SEP, fmt, fmt_secs
 from bot.utils.ui import ack, show
 
@@ -34,11 +35,13 @@ async def profile(event: Message | CallbackQuery, session, user):
         user.nickname, user.money, user.hp, MAX_HP, user.level, user.xp, lo, hi, loc["name"], top_text
     )
     jail = economy.jail_left(user)
+    car_line = f"\n🚗 Машина: {CARS[user.car]['name']} (+{round(CARS[user.car]['bonus'] * 100)}% к шансу)" if user.car in CARS else "\n🚗 Машины пока нет — загляни в автосалон"
     caption = (
         f"👤 <b>{user.nickname}</b>\n{SEP}\n"
         f"🏢 Бизнесов: {len(bizs)} · доход <b>{fmt(total_income)}$/ч</b>\n"
         f"🔫 Криминальный рейтинг: {user.crime_score}\n"
         f"🔥 Стрик бонуса: {user.bonus_streak} дн."
+        f"{car_line}"
     )
     if jail:
         caption += f"\n🔒 В тюрьме ещё {fmt_secs(jail)}"
@@ -67,4 +70,5 @@ async def bonus(event: Message | CallbackQuery, session, user):
             f"💵 Получено: <b>+{fmt(reward)}$</b>\n🔥 Стрик: <b>{info} дн.</b>\n\n"
             f"<i>Заходи каждый день — награда растёт!</i>"
         )
-    await show(event, text, back)
+    img = await render_scene("bonus", "ЕЖЕДНЕВНЫЙ БОНУС", "Заходи каждый день")
+    await show(event, text, back, photo=img)

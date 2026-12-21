@@ -34,6 +34,9 @@ class User(Base):
     jail_until: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     last_hp_update: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     crime_score: Mapped[int] = mapped_column(Integer, default=0)
+    car: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    job_type: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    job_until: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
 
 

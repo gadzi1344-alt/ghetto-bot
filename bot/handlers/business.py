@@ -6,6 +6,7 @@ from aiogram.types import CallbackQuery, Message
 from bot.handlers.start import need_start
 from bot.keyboards.menus import kb
 from bot.services import economy, image_gen
+from bot.services.scenes import render_scene
 from bot.utils.game_data import BUSINESSES, LEVEL_INCOME
 from bot.utils.helpers import SEP, fmt
 from bot.utils.ui import ack, show
@@ -41,7 +42,8 @@ async def biz_list(event: Message | CallbackQuery, session, user):
         f"\n{SEP}\n💵 Баланс: <b>{fmt(user.money)}$</b>\n"
         f"<i>Доход начисляется каждый час автоматически. У каждого бизнеса 3 уровня: ×1, ×2, ×3.</i>"
     )
-    await show(event, text, kb(*rows))
+    img = await render_scene("biz", "БИЗНЕСЫ", "Деньги должны работать")
+    await show(event, text, kb(*rows), photo=img)
 
 
 async def _view(call: CallbackQuery, session, user, key: str) -> None:

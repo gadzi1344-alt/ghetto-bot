@@ -12,7 +12,7 @@ def kb(*rows: list[tuple[str, str]]) -> InlineKeyboardMarkup:
 def main_menu(is_admin: bool = False) -> InlineKeyboardMarkup:
     rows = [
         [("👤 Профиль", "profile"), ("🏢 Бизнесы", "biz")],
-        [("🔫 Криминал", "crime"), ("🗺 Районы", "city")],
+        [("🔫 Криминал", "crime"), ("🌆 Город", "city")],
         [("🏥 Больница", "hosp"), ("🏆 Топ", "top")],
         [("🎁 Ежедневный бонус", "bonus")],
     ]

@@ -12,7 +12,8 @@ from bot.handlers.start import need_start
 from bot.keyboards.menus import kb
 from bot.services import crime as crime_logic
 from bot.services import economy, image_gen
-from bot.utils.game_data import BAIL_PER_MINUTE, CRIMES, FIGHT, LOCATIONS, MIN_HP_FOR_CRIME
+from bot.services.scenes import render_scene
+from bot.utils.game_data import BAIL_PER_MINUTE, CARS, CRIMES, FIGHT, LOCATIONS, MIN_HP_FOR_CRIME
 from bot.utils.helpers import SEP, fmt, fmt_secs, hp_line
 from bot.utils.ui import ack, show
 
@@ -53,13 +54,17 @@ async def _jail_screen(target, user) -> None:
         f"Адвокат берёт: <b>{fmt(bail_price(user))}$</b>\n\n"
         f"<i>Пока ты в тюрьме, дела не провернуть.</i>"
     )
-    await show(target, text, kb([(f"💸 Откупиться ({fmt(bail_price(user))}$)", "crime:bail")], [("🏠 Меню", "menu")]))
+    img = await render_scene("jail", "ТЮРЬМА", "Сиди и думай о жизни")
+    await show(target, text, kb([(f"💸 Откупиться ({fmt(bail_price(user))}$)", "crime:bail")], [("🏠 Меню", "menu")]), photo=img)
 
 
 def _check_can_act(user, kind: str | None = None) -> str | None:
     """Возвращает текст ошибки, если игрок не может идти на дело."""
     if economy.jail_left(user):
         return "jail"
+    job_state, job_left = economy.job_status(user)
+    if job_state == "working":
+        return f"💼 Ты на смене — ещё {fmt_secs(job_left)}. Сначала закончи работу."
     if user.hp < MIN_HP_FOR_CRIME:
         return f"❤️ Ты слишком слаб (HP {user.hp}). Загляни в больницу — нужно минимум {MIN_HP_FOR_CRIME} HP."
     if kind in CRIMES and user.level < CRIMES[kind]["min_level"]:
@@ -91,9 +96,10 @@ async def _show_crime_menu(event: Message | CallbackQuery, user) -> None:
     m = CRIMES["murder"]
     lines.append(f"{m['emoji']} <b>Мокруха</b> — шанс {round(crime_logic.solo_chance(user, 'murder') * 100)}%, ур. {m['min_level']}+, ставка: всё имущество")
 
+    car_line = f"\n🚗 {CARS[user.car]['name']}: +{round(CARS[user.car]['bonus'] * 100)}% к шансу" if user.car in CARS else ""
     text = (
         f"🔫 <b>Криминал</b>\n{SEP}\n"
-        f"📍 {loc['emoji']} {loc['name']} · награды ×{loc['reward']}\n"
+        f"📍 {loc['emoji']} {loc['name']} · награды ×{loc['reward']}{car_line}\n"
         f"{hp_line(user.hp)}\n{SEP}\n" + "\n".join(lines) +
         f"\n{SEP}\n<i>Провал = штраф, потеря HP и тюрьма.</i>"
     )
@@ -101,7 +107,7 @@ async def _show_crime_menu(event: Message | CallbackQuery, user) -> None:
         [("🔫 Ограбление", "crime:do:rob"), ("🚗 Угон", "crime:do:car")],
         [("⚔️ Разборка", "crime:fight"), ("💀 Мокруха", "crime:ask:murder")],
         [("🏠 Меню", "menu")],
-    ))
+    ), photo=await render_scene("crime", "КРИМИНАЛ", "Риск — благородное дело"))
 
 
 async def _run_solo(call: CallbackQuery, session, user, kind: str) -> None:
@@ -163,7 +169,8 @@ async def murder_ask(call: CallbackQuery, user):
         f"потеряешь {m['hp'][0]}–{m['hp'][1]} HP и сядешь в тюрьму на {m['jail']} мин.\n\n"
         f"<i>Ты уверен?</i>"
     )
-    await show(call, text, kb([("💀 Иду на дело", "crime:go:murder")], [("◀️ Передумал", "crime")]))
+    img = await render_scene("murder", "МОКРУХА", "Ставка — всё имущество")
+    await show(call, text, kb([("💀 Иду на дело", "crime:go:murder")], [("◀️ Передумал", "crime")]), photo=img)
 
 
 @router.callback_query(F.data == "crime:go:murder")
@@ -188,8 +195,9 @@ async def bail(call: CallbackQuery, session, user):
     await economy.change_money(session, user, -price, "bail", "залог")
     user.jail_until = None
     await ack(call, "Адвокат вытащил тебя на свободу!", alert=True)
+    img = await render_scene("crime", "НА СВОБОДЕ", "Адвокат отработал")
     await show(call, f"🔓 <b>Ты на свободе!</b>\nАдвокат получил {fmt(price)}$. Больше не попадайся.",
-               kb([("🔫 Криминал", "crime"), ("🏠 Меню", "menu")]))
+               kb([("🔫 Криминал", "crime"), ("🏠 Меню", "menu")]), photo=img)
 
 
 # ───────────────────────── Разборка (PvP) ─────────────────────────
@@ -215,6 +223,7 @@ async def fight_start(call: CallbackQuery, state: FSMContext, user):
         f"<i>Победитель забирает {round(FIGHT['steal_pct'] * 100)}% денег проигравшего. "
         f"Шансы зависят от уровня и здоровья.</i>",
         kb([("◀️ Отмена", "crime")]),
+        photo=await render_scene("fight", "РАЗБОРКА", "Кто сильнее — тот и прав"),
     )
 
 

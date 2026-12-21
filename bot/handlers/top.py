@@ -8,6 +8,7 @@ from bot.database.models import Business, User
 from bot.handlers.start import need_start
 from bot.keyboards.menus import kb
 from bot.services import economy
+from bot.services.scenes import render_scene
 from bot.utils.helpers import SEP, fmt
 from bot.utils.ui import ack, show
 
@@ -60,4 +61,5 @@ async def top(event: Message | CallbackQuery, session, user):
         f"\n{SEP}\nТвоё место: <b>{place or '—'}</b> из {total}"
     )
     tabs_row = [(("• " if k == tab else "") + name, f"top:{k}") for k, name in TABS.items()]
-    await show(event, text, kb(tabs_row, [("🏠 Меню", "menu")]))
+    img = await render_scene("top", "ТОП ИГРОКОВ", "Кто здесь главный?")
+    await show(event, text, kb(tabs_row, [("🏠 Меню", "menu")]), photo=img)
