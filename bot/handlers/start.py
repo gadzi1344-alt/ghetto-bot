@@ -5,9 +5,12 @@ from aiogram import F, Router
 from aiogram.filters import Command, CommandStart, StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import CallbackQuery, Message
+from aiogram.types import (
+    CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, KeyboardButton, Message,
+    ReplyKeyboardMarkup, WebAppInfo,
+)
 
-from bot.config import ADMIN_IDS
+from bot.config import ADMIN_IDS, WEBAPP_URL
 from bot.keyboards.menus import main_menu
 from bot.services import economy
 from bot.services.scenes import render_scene
@@ -19,6 +22,12 @@ router = Router()
 fallback_router = Router()
 
 NICK_RE = re.compile(r"^[A-Za-zА-Яа-яЁё0-9_\-]{3,16}$")
+
+
+PLAY = "🎮 Играть"
+play_kb = ReplyKeyboardMarkup(
+    keyboard=[[KeyboardButton(text=PLAY)]], resize_keyboard=True, is_persistent=True,
+)
 
 
 class Reg(StatesGroup):
@@ -66,6 +75,7 @@ async def cmd_start(message: Message, state: FSMContext, user):
         ref = int(arg[4:])
     await state.clear()
     if user:
+        await message.answer("Кнопка «Играть» теперь внизу 👇", reply_markup=play_kb)
         await send_menu(message, user)
         return
     await state.set_state(Reg.nickname)
@@ -109,7 +119,8 @@ async def reg_nick(message: Message, state: FSMContext, session, user):
     await state.clear()
     await message.answer(
         f"✅ <b>{nick}</b>, добро пожаловать в игру!\n"
-        f"Тебе выдали <b>{START_MONEY}$</b> на старт. Не потрать всё в первый день 😉"
+        f"Тебе выдали <b>{START_MONEY}$</b> на старт. Не потрать всё в первый день 😉",
+        reply_markup=play_kb,
     )
     await send_menu(message, user)
 
@@ -129,6 +140,20 @@ async def cb_menu(call: CallbackQuery, state: FSMContext, user):
     if user is None:
         return await need_start(call)
     await send_menu(call, user)
+
+
+# Приложение открываем inline-кнопкой: с кнопки клавиатуры Telegram не передаёт данные игрока
+@router.message(Command("play"))
+@router.message(F.text == PLAY)
+async def play(message: Message, state: FSMContext, user):
+    await state.clear()
+    if user is None:
+        return await need_start(message)
+    if not WEBAPP_URL:
+        await message.answer("⚠️ Приложение не настроено: в Railway не задан WEBAPP_URL.")
+        return
+    button = InlineKeyboardButton(text="📱 Открыть приложение", web_app=WebAppInfo(url=WEBAPP_URL))
+    await message.answer("🎮 Погнали!", reply_markup=InlineKeyboardMarkup(inline_keyboard=[[button]]))
 
 
 @router.message(Command("id"))
