@@ -59,6 +59,10 @@ if ":" not in os.getenv("BOT_TOKEN", ""):
             "Railway → сервис → Variables → добавь BOT_TOKEN (и ADMIN_IDS)."
         )
 
+# Адрес мини-аппа (на Railway берётся из публичного домена)
+_domain = os.getenv("RAILWAY_PUBLIC_DOMAIN", "")
+WEBAPP_URL: str = os.getenv("WEBAPP_URL", f"https://{_domain}" if _domain else "")
+
 BOT_TOKEN: str = os.environ["BOT_TOKEN"].strip()
 
 # ID админов (через запятую)

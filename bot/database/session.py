@@ -25,7 +25,7 @@ SessionLocal = async_sessionmaker(engine, expire_on_commit=False)
 
 
 # Новые колонки, добавленные после первого релиза (чтобы старая база не ломалась)
-_NEW_USER_COLUMNS = [("car", "VARCHAR(16)"), ("job_type", "VARCHAR(16)"), ("job_until", "DATETIME")]
+_NEW_USER_COLUMNS = [("car", "VARCHAR(16)"), ("job_type", "VARCHAR(16)"), ("job_until", "DATETIME"), ("referrer_id", "INTEGER")]
 
 
 async def init_db() -> None:

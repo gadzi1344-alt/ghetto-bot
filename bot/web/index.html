@@ -1,0 +1,67 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Гетто</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+@font-face{font-family:spray;src:url(/fonts/graffiti.ttf)}@font-face{font-family:block;src:url(/fonts/body.ttf)}
+:root{--bg:#1c1a21;--panel:#2a2732;--chalk:#f2efe6;--dim:#a29dad;--paint:#ffd23f;--pink:#ff3c8e}
+*{box-sizing:border-box;margin:0}body{background:var(--bg);color:var(--chalk);font:16px/1.4 block,sans-serif;padding:16px 16px calc(24px + env(safe-area-inset-bottom))}
+button{font:inherit;color:inherit;background:var(--panel);border:0;border-radius:10px;padding:13px 16px;cursor:pointer}
+button:focus-visible{outline:2px solid var(--paint)}
+.main{background:var(--paint);color:#1c1a21;width:100%;margin-top:10px}
+header{display:flex;gap:14px;align-items:center}h2{font-size:20px;font-weight:400}
+h1{font:44px/1.1 spray,block;color:var(--paint);margin:22px 0 2px;overflow-wrap:anywhere}
+.dim{color:var(--dim)}.big{font-size:34px;margin:14px 0}
+.bar{height:10px;background:var(--panel);margin:4px 0 12px;transform:skewX(-18deg)}.bar i{display:block;height:100%;background:var(--pink)}
+.row{display:flex;justify-content:space-between;gap:12px;padding:12px 2px;border-bottom:1px solid var(--panel)}
+.row.me{color:var(--paint)}
+.tabs{display:flex;gap:6px;margin:14px 0}.tabs button{flex:1;padding:10px 4px}.tabs .on{background:var(--pink)}
+nav{position:fixed;inset:0 auto 0 0;width:min(270px,80vw);background:var(--panel);padding:24px 12px;transform:translateX(-101%);visibility:hidden;transition:.2s;z-index:2}
+nav.open{transform:none;visibility:visible}nav button{display:block;width:100%;text-align:left;margin-bottom:6px}nav .on{background:var(--pink)}
+nav p{font:34px spray,block;color:var(--paint);margin:0 8px 20px}
+#shade{position:fixed;inset:0;background:#0008;z-index:1}#note{color:var(--paint);min-height:22px;margin-top:10px}
+</style></head><body>
+<header><button id="burger" aria-label="Меню">☰</button><h2 id="title"></h2></header>
+<nav id="side"><p>Гетто</p></nav><div id="shade" hidden></div>
+<p id="note" role="status">Загружаю…</p><main></main>
+<script>
+const tg=window.Telegram?.WebApp;tg?.ready();tg?.expand();tg?.setHeaderColor?.('#1c1a21');
+const $=s=>document.querySelector(s),n=v=>Number(v).toLocaleString('ru-RU');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
+const PAGES={profile:'👤 Профиль',top:'🏆 Топы',ref:'🤝 Друзья'},TABS={money:'Деньги',biz:'Бизнес',crime:'Криминал'},UNIT={money:'$',biz:'$/ч',crime:' очк.'};
+let d,page='profile',tab='money';
+const row=(a,b,me)=>`<div class="row ${me?'me':''}"><span>${a}</span><span>${b}</span></div>`;
+const bar=(l,v,m)=>`<div>${l}: ${n(v)} из ${n(m)}</div><div class="bar"><i style="width:${Math.max(0,Math.min(100,v/m*100))}%"></i></div>`;
+function draw(){
+ $('#title').textContent=PAGES[page];
+ $('#side').innerHTML='<p>Гетто</p>'+Object.entries(PAGES).map(([k,v])=>`<button data-page="${k}" class="${k==page?'on':''}">${v}</button>`).join('');
+ if(!d)return;let h='';
+ if(page=='profile')h=`<h1>${esc(d.nick)}</h1><div class="dim">Уровень ${d.level}, район ${d.place}</div>
+  <div class="big">${n(d.money)} $</div>${bar('Здоровье',d.hp,d.maxHp)}${bar('Опыт',d.xp,d.xpNeed)}
+  ${row('Машина',d.car||'пока нет')}${row('Бизнесов',d.bizCount)}${row('Доход в час',n(d.income)+' $')}${row('Криминальный рейтинг',d.crime)}${row('Дней бонуса подряд',d.streak)}
+  <button class="main" data-act="bonus">Забрать бонус</button><button class="main" data-act="collect">Собрать доход: ${n(d.pending)} $</button>`;
+ if(page=='top'){const t=d.tops[tab];h=`<div class="tabs">${Object.entries(TABS).map(([k,v])=>`<button data-tab="${k}" class="${k==tab?'on':''}">${v}</button>`).join('')}</div>
+  <div class="dim">Твоё место: ${t.place??'нет'}</div>`+t.list.map((u,i)=>row(`${['🥇','🥈','🥉'][i]||i+1+'.'} ${esc(u.nick)} <small class="dim">ур. ${u.level}</small>`,n(u.value)+UNIT[tab],u.me)).join('')}
+ if(page=='ref'){const r=d.ref;h=`<h1>Зови своих</h1><p>Ты получаешь ${n(r.inviter)} $, друг получает ${n(r.friend)} $ сверху к старту.</p>
+  <button class="main" data-act="share">Пригласить друга</button><button class="main" data-act="copy">Скопировать ссылку</button>
+  ${row('Приглашено',r.count)}${row('Заработано',n(r.earned)+' $')}`+(r.friends.map(f=>row(esc(f.nick),'ур. '+f.level)).join('')||'<p class="dim" style="margin-top:14px">Пока никого. Отправь ссылку другу.</p>')}
+ $('main').innerHTML=h;
+}
+async function load(act){
+ try{const r=await fetch('/api/'+(act||'me'),{method:act?'POST':'GET',headers:{'X-Init-Data':tg?.initData||''}});
+  const j=await r.json();if(!r.ok)throw Error(j.error);d=j;$('#note').textContent=j.note||'';draw();
+ }catch(e){$('#note').textContent=e.message||'Нет связи. Открой приложение ещё раз.'}
+}
+const menu=o=>{$('#side').classList.toggle('open',o);$('#shade').hidden=!o};
+document.addEventListener('click',e=>{
+ if(e.target.id=='shade')return menu(false);
+ const b=e.target.closest('button');if(!b)return;
+ const{page:p,tab:t,act:a}=b.dataset;
+ if(b.id=='burger')return menu(true);
+ if(p){page=p;menu(false);$('#note').textContent='';draw();load()}
+ else if(t){tab=t;draw()}
+ else if(a=='share')tg.openTelegramLink('https://t.me/share/url?url='+encodeURIComponent(d.ref.link)+'&text='+encodeURIComponent('Залетай ко мне в Гетто!'));
+ else if(a=='copy')navigator.clipboard.writeText(d.ref.link).then(()=>$('#note').textContent='Ссылка скопирована',()=>$('#note').textContent=d.ref.link);
+ else if(a)load(a);
+});
+draw();load();
+</script></body></html>

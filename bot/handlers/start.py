@@ -11,7 +11,7 @@ from bot.config import ADMIN_IDS
 from bot.keyboards.menus import main_menu
 from bot.services import economy
 from bot.services.scenes import render_scene
-from bot.utils.game_data import CARS, LOCATIONS, MAX_HP, START_MONEY
+from bot.utils.game_data import CARS, LOCATIONS, MAX_HP, REF_BONUS_FRIEND, REF_BONUS_INVITER, START_MONEY
 from bot.utils.helpers import SEP, fmt, fmt_secs, hp_line
 from bot.utils.ui import ack, show
 
@@ -59,11 +59,17 @@ async def need_start(target) -> None:
 
 @router.message(CommandStart())
 async def cmd_start(message: Message, state: FSMContext, user):
+    # ссылка друга: /start ref_<tg_id>; помним её, даже если /start нажали повторно
+    ref = (await state.get_data()).get("ref")
+    arg = (message.text or "").partition(" ")[2]
+    if arg.startswith("ref_") and arg[4:].isdigit():
+        ref = int(arg[4:])
     await state.clear()
     if user:
         await send_menu(message, user)
         return
     await state.set_state(Reg.nickname)
+    await state.update_data(ref=ref)
     img = await render_scene("welcome", "ДОБРО ПОЖАЛОВАТЬ", "Гетто ждёт тебя")
     await show(
         message,
@@ -89,6 +95,17 @@ async def reg_nick(message: Message, state: FSMContext, session, user):
         return
     if user is None:
         user = await economy.create_user(session, message.from_user.id, message.from_user.username, nick)
+        ref = (await state.get_data()).get("ref")
+        inviter = await economy.get_user(session, ref) if ref else None
+        if inviter and inviter.id != user.id and not inviter.is_banned:
+            user.referrer_id = inviter.id
+            await economy.change_money(session, inviter, REF_BONUS_INVITER, "referral", nick)
+            await economy.change_money(session, user, REF_BONUS_FRIEND, "ref_start", inviter.nickname)
+            await message.answer(f"🤝 Бонус за приглашение: <b>+{REF_BONUS_FRIEND}$</b>")
+            try:
+                await message.bot.send_message(inviter.tg_id, f"🤝 {nick} пришёл по твоей ссылке: <b>+{REF_BONUS_INVITER}$</b>")
+            except Exception:
+                pass  # пригласивший мог заблокировать бота
     await state.clear()
     await message.answer(
         f"✅ <b>{nick}</b>, добро пожаловать в игру!\n"

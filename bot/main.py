@@ -8,7 +8,10 @@ from aiogram.enums import ParseMode
 from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.types import ErrorEvent
 
-from bot.config import ADMIN_IDS, BOT_TOKEN, DB_PATH
+from aiogram.types import MenuButtonWebApp, WebAppInfo
+
+from bot.config import ADMIN_IDS, BOT_TOKEN, DB_PATH, WEBAPP_URL
+from bot.web.server import start_web
 from bot.database.session import SessionLocal, init_db
 from bot.handlers import get_routers
 from bot.services import economy
@@ -61,11 +64,18 @@ async def main() -> None:
     if not ADMIN_IDS:
         log.warning("ADMIN_IDS пуст — админ-панель никому не доступна")
 
+    runner = await start_web(me.username)
+    if WEBAPP_URL:
+        await bot.set_chat_menu_button(menu_button=MenuButtonWebApp(text="Гетто", web_app=WebAppInfo(url=WEBAPP_URL)))
+    else:
+        log.warning("Нет домена: кнопка приложения скрыта (Railway → Networking → Generate Domain)")
+
     await bot.delete_webhook(drop_pending_updates=True)
     try:
         await dp.start_polling(bot)
     finally:
         scheduler.shutdown(wait=False)
+        await runner.cleanup()
         await bot.session.close()
 
 

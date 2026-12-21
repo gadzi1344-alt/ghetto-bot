@@ -38,6 +38,7 @@ class User(Base):
     job_type: Mapped[str | None] = mapped_column(String(16), nullable=True)
     job_until: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    referrer_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
 
 
 class Business(Base):
